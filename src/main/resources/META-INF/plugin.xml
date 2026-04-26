@@ -1,0 +1,17 @@
+<idea-plugin>
+    <id>local.opencoderefresh</id>
+    <name>OpenCode Auto Refresh</name>
+    <vendor>Local</vendor>
+
+    <description>
+        Refreshes IntelliJ IDEA project files when OpenCode edits files outside the IDE.
+    </description>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <applicationService serviceImplementation="local.opencoderefresh.OpenCodeRefreshServerService"/>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <postStartupActivity implementation="local.opencoderefresh.OpenCodeRefreshStartupActivity"/>
+    </extensions>
+</idea-plugin>

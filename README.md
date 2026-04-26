@@ -1,48 +1,63 @@
-# OpenCode IDEA Auto Refresh
+# OpenCode IDEA 自动刷新
 
-This repository contains two small local plugins:
+这个仓库包含一组本地联动插件，用于在 OpenCode 修改文件后自动通知 IntelliJ IDEA 刷新项目文件。
 
-- `src/main/...`: an IntelliJ IDEA plugin that exposes `http://127.0.0.1:17891/opencode/reload` and refreshes the matching open project.
-- `opencode/plugins/idea-refresh.js`: an OpenCode plugin that notifies IDEA after file edits or when the session becomes idle.
+- `src/main/...`：IntelliJ IDEA 插件，暴露 `http://127.0.0.1:17891/opencode/reload` 接口，并刷新匹配的已打开项目。
+- `opencode/plugins/idea-refresh.js`：OpenCode 插件，在文件编辑后或会话空闲时通知 IDEA。
 
-## Build The IDEA Plugin
+## 仓库结构
 
-Install Gradle 8.2+ if it is not already available:
+这是一个双端联动仓库：
+
+- IDEA 侧插件代码位于 `src/main`。
+- OpenCode 侧插件代码位于 `opencode/plugins/idea-refresh.js`。
+
+默认情况下，IDEA 侧只监听本机 `127.0.0.1`，不会对外网开放。
+
+## 构建 IDEA 插件
+
+请优先使用仓库自带的 Gradle Wrapper，不要依赖本机单独安装的 `gradle`。
+
+构建可安装插件包：
 
 ```bash
-brew install gradle
+./gradlew buildPlugin
 ```
 
-Build the plugin:
-
-```bash
-gradle buildPlugin
-```
-
-The installable zip will be generated under:
+构建产物位于：
 
 ```text
 build/distributions/
 ```
 
-Install it from IDEA:
+如果要本地手动联调，可启动带插件的沙箱 IDE：
+
+```bash
+./gradlew runIde
+```
+
+当前仓库没有 `src/test` 测试代码，因此 `./gradlew buildPlugin` 是改动后的主要验证方式。
+
+## 在 IDEA 中安装
+
+在 IntelliJ IDEA 中选择：
 
 ```text
 Settings -> Plugins -> Gear icon -> Install Plugin from Disk...
 ```
 
-Restart IDEA after installation.
+选择 `build/distributions/` 下生成的 zip 包并安装，随后重启 IDEA。
 
-## Configure OpenCode
+## 配置 OpenCode
 
-Copy or symlink the OpenCode plugin into the global plugin directory:
+把 OpenCode 插件复制到全局插件目录：
 
 ```bash
 mkdir -p ~/.config/opencode/plugins
 cp opencode/plugins/idea-refresh.js ~/.config/opencode/plugins/idea-refresh.js
 ```
 
-Add the plugin path to `~/.config/opencode/opencode.json`:
+然后在 `~/.config/opencode/opencode.json` 中注册插件：
 
 ```json
 {
@@ -52,51 +67,51 @@ Add the plugin path to `~/.config/opencode/opencode.json`:
 }
 ```
 
-## Verify
+## 验证方式
 
-Start IDEA with your project open, then test the endpoint:
+先确保 IDEA 已打开目标项目，然后测试本地刷新接口：
 
 ```bash
 curl -i "http://127.0.0.1:17891/opencode/reload?root=/absolute/path/to/project"
 ```
 
-Expected response:
+期望返回：
 
 ```text
 HTTP/1.1 202 Accepted
 queued
 ```
 
-Then start OpenCode in the same project and edit a file. IDEA should refresh within a few hundred milliseconds.
+之后在同一个项目目录中启动 OpenCode，并编辑任意文件。正常情况下，IDEA 会在几百毫秒内刷新对应目录或文件。
 
-## Configuration
+## 配置项
 
-The OpenCode plugin supports environment overrides:
+OpenCode 侧支持以下环境变量：
 
 ```bash
 export OPENCODE_IDEA_REFRESH_ENDPOINT="http://127.0.0.1:17891/opencode/reload"
 export OPENCODE_IDEA_REFRESH_DEBOUNCE_MS="300"
 ```
 
-The IDEA plugin supports a JVM system property for the port:
+IDEA 侧支持通过 JVM 参数修改端口：
 
 ```text
 -Dopencode.idea.refresh.port=17891
 ```
 
-If you change the IDEA port, also change `OPENCODE_IDEA_REFRESH_ENDPOINT`.
+如果修改了 IDEA 侧端口，必须同步更新 `OPENCODE_IDEA_REFRESH_ENDPOINT`，否则 OpenCode 会继续请求旧端口。
 
-## Behavior
+## 行为说明
 
-OpenCode side:
+OpenCode 侧：
 
-- Collects changed files in a short debounce window.
-- Sends `{ root, files }` to IDEA.
-- Ignores failures silently when IDEA is not running.
+- 在短暂的 debounce 窗口内收集变更文件。
+- 向 IDEA 发送 `{ root, files }` 请求体。
+- 如果 IDEA 未运行，失败会被静默忽略，只记录 best-effort 日志。
 
-IDEA side:
+IDEA 侧：
 
-- Listens only on `127.0.0.1`.
-- Matches the request to currently open projects.
-- Refreshes the project root and changed file parents.
-- Debounces frequent requests to avoid excessive VFS refreshes.
+- 仅监听 `127.0.0.1`。
+- 根据请求中的项目根路径或文件路径匹配当前已打开项目。
+- 刷新项目根目录，以及变更文件及其父目录。
+- 对频繁请求做 debounce，避免过度触发 VFS 刷新。

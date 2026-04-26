@@ -9,9 +9,8 @@
 
     <depends>com.intellij.modules.platform</depends>
 
-    <applicationService serviceImplementation="local.opencoderefresh.OpenCodeRefreshServerService"/>
-
     <extensions defaultExtensionNs="com.intellij">
+        <applicationService serviceImplementation="local.opencoderefresh.OpenCodeRefreshServerService"/>
         <postStartupActivity implementation="local.opencoderefresh.OpenCodeRefreshStartupActivity"/>
     </extensions>
 </idea-plugin>

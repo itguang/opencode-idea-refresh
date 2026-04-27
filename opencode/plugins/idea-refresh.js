@@ -1,9 +1,18 @@
 const DEFAULT_ENDPOINT = "http://127.0.0.1:17891/opencode/reload"
 const DEFAULT_DEBOUNCE_MS = 300
+const FILE_CHANGE_EVENTS = new Set([
+  "file.edited",
+  "file.created",
+  "file.deleted",
+  "file.watcher.updated",
+  "file.watcher.created",
+  "file.watcher.deleted",
+])
 
 export const IdeaRefreshPlugin = async ({ directory, worktree, client }) => {
   const endpoint = process.env.OPENCODE_IDEA_REFRESH_ENDPOINT || DEFAULT_ENDPOINT
   const debounceMs = Number(process.env.OPENCODE_IDEA_REFRESH_DEBOUNCE_MS || DEFAULT_DEBOUNCE_MS)
+  const extensions = parseExtensions(process.env.OPENCODE_IDEA_REFRESH_EXTENSIONS)
   const projectRoot = typeof worktree === "string" ? worktree : directory
   const changedFiles = new Set()
   let timer
@@ -54,10 +63,16 @@ export const IdeaRefreshPlugin = async ({ directory, worktree, client }) => {
   }
 
   function schedule(file) {
-    if (typeof file === "string" && file.length > 0) {
-      changedFiles.add(toAbsolutePath(file))
+    if (typeof file !== "string" || file.length === 0) {
+      return
     }
 
+    const absolutePath = toAbsolutePath(file)
+    if (!matchesExtension(absolutePath)) {
+      return
+    }
+
+    changedFiles.add(absolutePath)
     clearTimeout(timer)
     timer = setTimeout(notifyIdea, debounceMs)
   }
@@ -76,21 +91,39 @@ export const IdeaRefreshPlugin = async ({ directory, worktree, client }) => {
     return `${projectRoot.replace(/\/$/, "")}/${file.replace(/^\.\//, "")}`
   }
 
+  function matchesExtension(file) {
+    if (extensions.length === 0) {
+      return true
+    }
+
+    const lowerFile = file.toLowerCase()
+    return extensions.some((extension) => lowerFile.endsWith(extension))
+  }
+
   await log("info", "OpenCode IDEA refresh plugin initialized", {
     endpoint,
     projectRoot,
     debounceMs,
+    extensions,
   })
 
   return {
     event: async ({ event }) => {
-      if (event.type === "file.edited" || event.type === "file.watcher.updated") {
+      if (FILE_CHANGE_EVENTS.has(event.type)) {
         schedule(fileFromEvent(event))
-      }
-
-      if (event.type === "session.idle") {
-        schedule()
       }
     },
   }
+}
+
+function parseExtensions(value) {
+  if (!value) {
+    return []
+  }
+
+  return value
+    .split(",")
+    .map((extension) => extension.trim().toLowerCase())
+    .filter(Boolean)
+    .map((extension) => extension.startsWith(".") ? extension : `.${extension}`)
 }

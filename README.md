@@ -3,7 +3,7 @@
 这个仓库包含一组本地联动插件，用于在 OpenCode 修改文件后自动通知 IntelliJ IDEA 刷新项目文件。
 
 - `src/main/...`：IntelliJ IDEA 插件，暴露 `http://127.0.0.1:17891/opencode/reload` 接口，并刷新匹配的已打开项目。
-- `opencode/plugins/idea-refresh.js`：OpenCode 插件，在文件编辑后或会话空闲时通知 IDEA。
+- `opencode/plugins/idea-refresh.js`：OpenCode 插件，在文件编辑、新增或删除后通知 IDEA。
 
 ## 仓库结构
 
@@ -91,7 +91,10 @@ OpenCode 侧支持以下环境变量：
 ```bash
 export OPENCODE_IDEA_REFRESH_ENDPOINT="http://127.0.0.1:17891/opencode/reload"
 export OPENCODE_IDEA_REFRESH_DEBOUNCE_MS="300"
+export OPENCODE_IDEA_REFRESH_EXTENSIONS=".java,.kt"
 ```
+
+`OPENCODE_IDEA_REFRESH_EXTENSIONS` 为可选配置，使用逗号分隔文件后缀名。未配置时通知所有文件变更；配置后只通知匹配后缀的文件，例如 `.java` 或 `java` 都会匹配 Java 文件。
 
 IDEA 侧支持通过 JVM 参数修改端口：
 
@@ -105,6 +108,8 @@ IDEA 侧支持通过 JVM 参数修改端口：
 
 OpenCode 侧：
 
+- 仅在文件编辑、新增或删除后通知 IDEA。
+- 可通过 `OPENCODE_IDEA_REFRESH_EXTENSIONS` 限制触发通知的文件后缀名。
 - 在短暂的 debounce 窗口内收集变更文件。
 - 向 IDEA 发送 `{ root, files }` 请求体。
 - 如果 IDEA 未运行，失败会被静默忽略，只记录 best-effort 日志。
